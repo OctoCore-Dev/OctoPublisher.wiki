@@ -1,31 +1,31 @@
-# Configuration & Credentials
+# Конфигурация и профили
 
-OctoPublisher implements a cascading configuration resolution strategy. You can specify options via command-line arguments, environment variables, local configuration files, or user-level configuration files.
+OctoPublisher использует каскадную стратегию разрешения параметров конфигурации. Настройки можно передавать через флаги командной строки, переменные окружения, файл проекта или глобальный профиль пользователя.
 
 ---
 
-### Precedence Order
+### Приоритет применения параметров
 
-When resolving parameters (such as `TenantId`, `ClientId`, `AppId`), OctoPublisher checks sources in this exact order:
+При поиске значений (`tenantId`, `clientId`, `appId`, `packageName` и др.) утилита опрашивает источники в строгом порядке:
 
 ```text
-[1] Command-line arguments (--client-id, --app-id, etc.)
-  |-- Overrides all lower sources
-[2] Environment variables (STORE_CLIENT_ID, STORE_APP_ID, etc.)
-  |-- Recommended for CI/CD secret injection
-[3] Local config file (./.octopublish.json)
-  |-- Workspace-specific defaults
-[4] Global user config file (~/.octo/mstore.json)
-  |-- Developer workstation defaults
+[1] Флаги командной строки (--client-id, --app-id, --dir)
+      └── Высший приоритет, переопределяет любые другие источники
+[2] Переменные окружения (STORE_CLIENT_ID, STORE_APP_ID, PLAY_CONFIG_JSON)
+      └── Рекомендуемый способ для секретов в пайплайнах CI/CD
+[3] Локальный файл конфигурации проекта (./.octopublish.json)
+      └── Настройки по умолчанию для конкретного репозитория
+[4] Глобальный файл профиля разработчика (~/.octo/mstore.json)
+      └── Постоянные учетные данные на рабочей машине разработчика
 ```
 
 ---
 
-### Configuration File Formats
+### Форматы конфигурационных файлов
 
-#### Local `.octopublish.json` (Workspace Level)
+#### Локальный файл конфигурации (`.octopublish.json`)
 
-Place this file in your project root alongside your solution:
+Размещается в корне рабочего каталога проекта:
 
 ```json
 {
@@ -33,31 +33,34 @@ Place this file in your project root alongside your solution:
     "appId": "9NZXP5WR803J",
     "sellerId": "94042650",
     "notesDir": "packaging/whatsnew",
-    "descDir": "packaging/store"
+    "descDir": "packaging/store/windows"
   },
   "playstore": {
     "packageName": "one.obxodka.app",
-    "track": "internal"
+    "track": "internal",
+    "notesDir": "packaging/whatsnew",
+    "descDir": "packaging/store/android"
   }
 }
 ```
 
-> **Security Warning**: Never commit sensitive secrets (`clientSecret`, Azure AD credentials, service account keys) into version control. Keep secrets in environment variables or CI/CD secret managers.
+> [!WARNING]
+> **Безопасность**: Никогда не коммитьте секретные ключи (`clientSecret`, приватные ключи сервисных аккаунтов) в систему контроля версий. Секреты должны передаваться исключительно через защищенные переменные окружения.
 
-#### Global User Config (`~/.octo/mstore.json`)
+#### Глобальный файл профиля (`~/.octo/mstore.json`)
 
-On developer workstations, you can save default credentials once:
+Хранит постоянные идентификаторы разработчика на локальном компьютере:
 
 ```json
 {
   "tenantId": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
   "clientId": "yyyyyyyy-yyyy-yyyy-yyyy-yyyyyyyyyyyy",
-  "clientSecret": "your-client-secret-value",
+  "clientSecret": "ваш_секрет_azure_ad",
   "sellerId": "94042650"
 }
 ```
 
-This file is automatically created or updated when you execute:
+Этот файл создаётся или обновляется автоматически при выполнении интерактивной команды:
 ```bash
 octopublish mstore configure
 ```

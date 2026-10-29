@@ -1,151 +1,87 @@
-# Microsoft Store Module (`mstore`)
+# Модуль Microsoft Store (`mstore`)
 
-The Microsoft Store module integrates directly with the **Microsoft Partner Center Dev Center Ingestion API (v1.0)** to fully automate publishing Windows desktop applications (.msix, .msixupload, .zip).
+Модуль Microsoft Store взаимодействует напрямую с **Microsoft Partner Center Dev Center Ingestion REST API v1.0** для полной автоматизации развёртывания приложений Windows (.msix, .msixupload, .zip).
 
 ---
 
-### Prerequisites & Credentials
+### Требования и авторизация
 
-To publish to the Microsoft Store via API, you need:
+Для работы с API Partner Center необходимы:
+1. **Учетная запись Partner Center**: Активный профиль разработчика Windows.
+2. **Приложение в Azure Active Directory**: Привязанное к Partner Center в разделе **Параметры учетной записи -> Управление пользователями -> Приложения Azure AD** с ролью **Менеджер** (Manager).
+3. **Application ID (Product ID)**: 12-значный буквенно-цифровой идентификатор зарезервированного продукта в Partner Center (например, `9NZXP5WR803J`).
+4. **Seller ID**: Идентификатор продавца в Partner Center (например, `94042650`).
 
-1. **Partner Center Account**: An active Windows developer account.
-2. **Azure AD Application**: Linked to Partner Center under **Account settings -> User management -> Azure AD applications**.
-3. **Application ID (Product ID)**: 12-character alphanumeric ID of your reserved app (e.g., `9NZXP5WR803J`).
-4. **Seller ID**: Your Partner Center Seller ID (e.g., `94042650`).
+Параметры авторизации:
 
-Required credential fields:
-
-| Field | Flag | Environment Variable | Description |
+| Параметр | Флаг CLI | Переменная окружения | Описание |
 | :--- | :--- | :--- | :--- |
-| **App ID** | `--app-id` | `STORE_APP_ID` | Store Product ID (e.g. `9NZXP5WR803J`) |
+| **App ID** | `--app-id` | `STORE_APP_ID` | Product ID приложения (например, `9NZXP5WR803J`) |
 | **Tenant ID** | `--tenant-id` | `STORE_TENANT_ID` | Azure AD Directory (tenant) ID |
 | **Client ID** | `--client-id` | `STORE_CLIENT_ID` | Azure AD Application (client) ID |
-| **Client Secret** | `--client-secret` | `STORE_CLIENT_SECRET` | Azure AD Client secret value |
+| **Client Secret** | `--client-secret` | `STORE_CLIENT_SECRET` | Секрет приложения Azure AD |
 | **Seller ID** | `--seller-id` | `SELLER_ID` | Partner Center Account ID |
 
 ---
 
-### Commands Overview
+### Команды модуля
 
 ```text
-Commands:
-  publish       Upload package, update metadata, and commit submission to certification
-  status        Inspect current application and pending submission status
-  delete-draft  Delete uncommitted draft submission if stuck in PendingCommit
-  configure     Save credentials locally to ~/.octo/mstore.json or .octopublish.json
+Команды:
+  publish       Загрузить пакет, синхронизировать метаданные и отправить на сертификацию
+  status        Проверить текущий статус публикации и активных черновиков
+  delete-draft  Удалить незавершенный черновик в статусе PendingCommit
+  configure     Сохранить профиль авторизации в ~/.octo/mstore.json или .octopublish.json
 ```
 
 ---
 
-### 1. `publish` Command
+### 1. Команда `publish`
 
-The core command for production CI/CD pipelines.
+Основная команда для пайплайнов непрерывного деплоя (CI/CD):
 
-```bash
-octopublish mstore publish [options]
-```
-
-#### Workflow Performed Automatically:
-1. Authenticates against Azure AD OAuth 2.0 endpoint (`login.microsoftonline.com`).
-2. Queries the application to inspect existing submissions.
-3. **Safety Check**: If an active submission is already in `Release` or `Certification`, safely logs `[SKIP]` with code `0` to prevent destructive 409 Conflict aborts.
-4. If a draft submission already exists (`PendingCommit`), reuses it; otherwise, creates a new draft submission.
-5. Obtains Azure Blob Storage SAS Upload URL.
-6. Automatically wraps `.msix` files into a temporary `.zip` container (required by Partner Center).
-7. Encodes signature query parameters (`+` -> `%2B`) and streams package blocks with progress visualization.
-8. Synchronizes application packages and localized release notes (`whatsnew-ru-RU`, `whatsnew-en-US`, etc.).
-9. Commits the submission to Microsoft Store Certification.
-
-#### Options:
-
-```text
-  --package <path>        Path to .msix, .msixupload, or .zip archive (Required)
-  --app-id <id>           Store Product ID (Fallback: STORE_APP_ID secret)
-  --tenant-id <id>        Azure AD Tenant ID (Fallback: STORE_TENANT_ID secret)
-  --client-id <id>        Azure AD Client ID (Fallback: STORE_CLIENT_ID secret)
-  --client-secret <sec>   Azure AD Client Secret (Fallback: STORE_CLIENT_SECRET secret)
-  --seller-id <id>        Partner Center Seller ID (Fallback: SELLER_ID secret)
-  --notes <path>          Path to single release notes text file (applied to all languages)
-  --notes-dir <path>      Directory containing localized notes (whatsnew-ru-RU, whatsnew-en-US)
-  --desc <path>           Path to single store description file
-  --desc-dir <path>       Directory containing localized descriptions
-```
-
-#### Example with Single Release Notes:
 ```bash
 octopublish mstore publish \
-  --package "./bin/Release/Obxodka_6.0.8_x64.msix" \
-  --notes "./packaging/whatsnew/whatsnew-ru-RU"
+  --package "./bin/Release/App_1.0.0.0_x64.msix" \
+  --notes-dir "./packaging/whatsnew" \
+  --desc-dir "./packaging/store/windows"
 ```
 
-#### Example with Localized Release Notes Directory:
-Given a folder structure:
-```text
-packaging/whatsnew/
-|-- whatsnew-ru-RU
-|-- whatsnew-en-US
-|-- whatsnew-zh-CN
-```
-
-Run:
-```bash
-octopublish mstore publish \
-  --package "./dist/App.msix" \
-  --notes-dir "./packaging/whatsnew"
-```
-OctoPublisher will automatically parse the locale suffixes and update each corresponding store listing in Partner Center.
+#### Автоматический рабочий процесс:
+1. Аутентификация в Azure AD OAuth 2.0 (`login.microsoftonline.com`).
+2. Запрос текущих сабмишенов приложения в Partner Center.
+3. **Защита Safe Skip**: Если текущий сабмишен находится на этапе сертификации (`Certification`) или публикации (`Release`), инструмент выводит `[ПРОПУСК]` и успешно завершается с кодом `0`, предотвращая сбой сборки из-за конфликта HTTP 409 Conflict.
+4. Создание нового черновика (`PendingCommit`) или повторное использование существующего.
+5. Получение безопасного SAS URL хранилища Azure Blob Storage.
+6. Автоматическая инкапсуляция `.msix` в архив `.zip` (строгое требование Partner Center Ingestion API).
+7. Нормализация подписи SAS (`+` в `%2B`) и блочная параллельная передача пакета с отображением прогресс-бара.
+8. Синхронизация описаний, заметок о релизе и скриншотов.
+9. Отправка сабмишена на официальную сертификацию Microsoft Store.
 
 ---
 
-### 2. `status` Command
+### 2. Команда `status`
 
-Inspects the current state of an application, existing packages, flightings, and pending submission lifecycle.
-
+Проверяет текущее состояние сабмишенов приложения:
 ```bash
 octopublish mstore status --app-id "9NZXP5WR803J"
 ```
 
-Sample output:
-```text
-[INFO] OctoPublisher CLI v1.0.0 (.NET 10)
-[*] Checking application status for ID: 9NZXP5WR803J...
-[+] Application: Obxodka VPN
-[+] Status: Published
-[+] Current Submission ID: 1152921505697204200
-[+] Submission Status: Release
-```
-
 ---
 
-### 3. `delete-draft` Command
+### 3. Команда `delete-draft`
 
-If an automated build crashed mid-way or an uncommitted submission is blocking the pipeline in `PendingCommit` state, use `delete-draft` to reset the submission queue.
-
+Удаляет зависший черновик сабмишена, если предыдущая сборка была прервана:
 ```bash
 octopublish mstore delete-draft --app-id "9NZXP5WR803J"
 ```
 
 ---
 
-### 4. `configure` Command
+### 4. Команда `configure`
 
-Saves credentials locally or globally so you don't need to specify `--client-id` and `--tenant-id` on every CLI invocation.
-
-#### Save to User Home (`~/.octo/mstore.json`):
+Интерактивный мастер для сохранения параметров на машине разработчика:
 ```bash
-octopublish mstore configure \
-  --app-id "9NZXP5WR803J" \
-  --tenant-id "00000000-0000-0000-0000-000000000000" \
-  --client-id "11111111-1111-1111-1111-111111111111" \
-  --client-secret "your-secret" \
-  --seller-id "94042650"
+octopublish mstore configure
 ```
-
-#### Save to Current Workspace (`.octopublish.json`):
-```bash
-octopublish mstore configure --local \
-  --app-id "9NZXP5WR803J" \
-  --tenant-id "00000000-0000-0000-0000-000000000000" \
-  --client-id "11111111-1111-1111-1111-111111111111"
-```
-*(Make sure to add `.octopublish.json` to `.gitignore` if it contains secrets!)*
+Параметры сохраняются в защищенном пользовательском файле `~/.octo/mstore.json`.

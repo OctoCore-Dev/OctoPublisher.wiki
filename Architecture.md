@@ -1,47 +1,53 @@
-# Architecture & Design
+# Архитектура и устройство движка
 
-OctoPublisher is structured as a modular .NET 10 solution, emphasizing high reliability, zero runtime external dependencies, and strict separation of concerns.
+OctoPublisher спроектирован как высокопроизводительное модульное решение на **.NET 10** с нулевыми внешними нативными зависимостями и строгим разделением ответственности.
 
 ---
 
-### Solution Layout
+### Структура модулей решения
 
-```text
-OctoPublisher/
-|-- src/
-|   |-- Octo.Common/
-|   |   |-- Terminal aesthetics (AnsiTerminal)
-|   |   |-- Result contracts (PublisherResult)
-|   |   |-- Zero comments, strictly typed models
-|   |-- Octo.MStore/
-|   |   |-- Dev Center Ingestion API client (MStoreClient)
-|   |   |-- Azure AD OAuth2 Token Service (MStoreTokenService)
-|   |   |-- Resilient Azure Blob Uploader (AzureBlobUploader)
-|   |   |-- Listing & Release Notes Manager (MStoreListingManager)
-|   |-- Octo.PlayStore/
-|   |   |-- Google Play Developer API v3 Integration
-|   |-- OctoPublisher.Cli/
-|   |   |-- Entrypoint (Program.cs)
-|   |   |-- Command dispatchers & option parsers
-|-- tests/
-|   |-- OctoPublisher.Tests/
-|   |   |-- 46 automated unit and end-to-end integration tests
+```mermaid
+graph TD
+    CLI["OctoPublisher.Cli (octopublish)\n• Парсер командной строки\n• Предполётный линтер (MetadataLinter)\n• Сборщик шаблонов (PackagingScaffolder)\n• Инспектор локалей (PackagingInspector)"]
+    
+    subgraph Core ["Базовый уровень"]
+        Common["Octo.Common\n• AnsiTerminal (Fluent ANSI вывод)\n• ImageTemplateGenerator (Генератор PNG без зависимостей)\n• LocaleRegistry (Нормализатор локалей и лимиты сторов)\n• PublisherResult (Строгие контракты ответов)"]
+    end
+    
+    subgraph Modules ["Провайдеры магазинов"]
+        PlayStore["Octo.PlayStore\n• GoogleAuthService (JWT PKCS#8)\n• PlayStoreClient (REST API v3, Safe-Merge)\n• PlayStoreListingManager (Многоязычные ассеты)"]
+        MStore["Octo.MStore\n• MStoreTokenService (Azure AD OAuth2)\n• AzureBlobUploader (Блочная загрузка в Azure Blob)\n• MStoreClient (Dev Center Ingestion API)\n• MStoreListingManager (Парсер метаданных)"]
+    end
+    
+    CLI --> Common
+    CLI --> PlayStore
+    CLI --> MStore
+    PlayStore --> Common
+    MStore --> Common
 ```
 
 ---
 
-### Key Design Principles
+### Ключевые инженерные решения
 
-1. **Zero External Runtime Heavyweights**:
-   - Uses native `System.Net.Http.HttpClient` and `System.Text.Json`.
-   - No heavyweight third-party CLI or blob storage SDK dependencies to keep binary size compact and startup times under 50ms.
+1. **Генератор растровой графики без зависимостей (`ImageTemplateGenerator`)**:
+   - Формирует корректные файлы PNG со стандартизированным заголовком IHDR, потоком данных IDAT через сжатие `System.IO.Compression.ZLibStream` и контрольной суммой CRC32.
+   - Читает размеры PNG и JPEG файлов непосредственно по сигнатурам заголовков без накладных расходов на полное декодирование растра.
+   - Полностью независим от нативных библиотек (`System.Drawing`, `SkiaSharp`, `ImageSharp`).
 
-2. **Automated Error Resilience**:
-   - Azure AD OAuth2 tokens are cached in memory until 5 minutes before expiration (`expires_in`).
-   - Exponential backoff with retry policy for transient Azure Blob storage network interruptions.
+2. **Защита Safe-Merge (`Octo.PlayStore`)**:
+   - Предотвращает стирание названия приложения при отправке частичных обновлений карточки через Google Play Developer API.
+   - Автоматически считывает активное название через `GET` и подставляет его в тело запроса.
 
-3. **Strict Zero-Comments Standard**:
-   - The entire codebase adheres to self-documenting code without commented-out code or inline noise, keeping the codebase pristine and maintainable.
+3. **Блочная передача пакетов в Azure Blob (`Octo.MStore`)**:
+   - Реализует параллельную передачу чанков пакетов `.msix` по SAS-ссылке Partner Center.
+   - Автоматически оборачивает `.msix` во временный контейнер `.zip`.
+   - Рассчитывает среднюю скорость загрузки и отрисовывает прогресс-бар в терминале.
 
-4. **100% Test Verification**:
-   - Comprehensive test suite covering argument parsing, SAS encoding, token caching, credential precedence, listing management, and simulated end-to-end publishing lifecycles.
+4. **Клиент открытого каталога Microsoft Store (`MStoreCatalogClient`)**:
+   - Позволяет выгружать метаданные и графику без предварительной авторизации через Display Catalog API (`displaycatalog.mp.microsoft.com`).
+   - Автоматически находит и скачивает официальные логотипы, супергеройские баннеры (SuperHeroArt 1920x1080) и скриншоты в высоком разрешении.
+
+5. **Тестовое покрытие**:
+   - **114 модульных и интеграционных тестов** (`OctoPublisher.Tests`) с 100% успешным прохождением.
+   - Покрыты парсер аргументов, валидатор линтера, чтение заголовков изображений, генерация PNG, инспекция таблиц, токенизация JWT, обратный импорт (pull) и жизненный цикл деплоя.

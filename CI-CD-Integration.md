@@ -1,107 +1,96 @@
-# CI/CD Integration Recipes
+# Интеграция с GitHub Actions и CI/CD
 
-OctoPublisher is designed from the ground up for continuous integration pipelines. It returns standard exit codes (`0` for success or safe skip, non-zero for fatal errors) and formats clean ANSI output without problematic emojis.
+OctoPublisher спроектирован для автоматизации релизов в системах непрерывной интеграции (GitHub Actions, GitLab CI, Azure DevOps).
+
+Движок возвращает стандартизированные коды выхода (`0` — успешное завершение или безопасный пропуск, `1` — фатальная ошибка, `2` — ошибка аргументов) и форматирует вывод в стандарте Fluent ANSI без эмодзи.
 
 ---
 
-### GitHub Actions: Complete Microsoft Store Workflow
+### Полный workflow для GitHub Actions
 
-This production workflow downloads your packaged Windows MSIX artifact and publishes it to Microsoft Partner Center.
+Включает предварительную валидацию через `octopublish test`, параллельную сборку артефактов и автоматическую публикацию в Google Play и Microsoft Store:
 
 ```yaml
-name: Deploy to Microsoft Store
+name: Релиз в магазины через OctoPublisher
 
 on:
-  workflow_dispatch:
   push:
     tags:
       - 'v*'
 
 jobs:
-  deploy-store:
-    name: Publish to Microsoft Store
-    runs-on: windows-latest
-
-    steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
-
-      - name: Install OctoPublisher
-        run: |
-          dotnet tool install -g OctoPublisher
-
-      - name: Locate MSIX Package
-        id: locate-pkg
-        shell: pwsh
-        run: |
-          $pkg = Get-ChildItem -Path "./dist" -Recurse -File -Include "*.msixupload", "*.msix" | Select-Object -First 1
-          if (-not $pkg) {
-            Write-Error "No MSIX package found in ./dist!"
-            exit 1
-          }
-          echo "pkg_path=$($pkg.FullName)" >> $env:GITHUB_OUTPUT
-
-      - name: Publish via OctoPublisher
-        env:
-          STORE_TENANT_ID: ${{ secrets.STORE_TENANT_ID }}
-          STORE_CLIENT_ID: ${{ secrets.STORE_CLIENT_ID }}
-          STORE_CLIENT_SECRET: ${{ secrets.STORE_CLIENT_SECRET }}
-          STORE_APP_ID: ${{ secrets.STORE_APP_ID }}
-          SELLER_ID: ${{ secrets.SELLER_ID }}
-        run: |
-          octopublish mstore publish `
-            --package "${{ steps.locate-pkg.outputs.pkg_path }}" `
-            --notes-dir "./packaging/whatsnew"
-```
-
----
-
-### GitHub Actions: Cross-Platform Standalone Binary (Zero-Install)
-
-If you are running on an Ubuntu or Alpine runner without .NET SDK pre-installed:
-
-```yaml
-jobs:
-  deploy-store:
+  validate:
+    name: Предполётная валидация
     runs-on: ubuntu-latest
     steps:
-      - name: Download OctoPublisher Binary
-        run: |
-          curl -LO https://github.com/OctoCore-Dev/OctoPublisher/releases/latest/download/octopublish-linux-x64
-          chmod +x octopublish-linux-x64
-          sudo mv octopublish-linux-x64 /usr/local/bin/octopublish
+      - name: Клонирование репозитория
+        uses: actions/checkout@v4
 
-      - name: Publish
+      - name: Установка .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Установка OctoPublisher
+        run: dotnet tool install -g OctoPublisher
+
+      - name: Проверка структуры и ассетов Store as Code
+        run: octopublish test --dir packaging
+
+  publish-android:
+    name: Публикация Google Play Store
+    needs: validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Сборка Android App Bundle
+        run: dotnet build -c Release -f net10.0-android
+
+      - name: Деплой через OctoPublisher
+        env:
+          PLAY_CONFIG_JSON: ${{ secrets.PLAY_CONFIG_JSON }}
+        run: |
+          octopublish playstore publish \
+            --bundle "./bin/Release/net10.0-android/App.aab" \
+            --package-name "one.obxodka.app" \
+            --track "production" \
+            --notes-dir "./packaging/whatsnew" \
+            --desc-dir "./packaging/store/android"
+
+  publish-windows:
+    name: Публикация Microsoft Store
+    needs: validate
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Сборка пакета MSIX
+        run: dotnet publish -c Release -f net10.0-windows10.0.19041.0
+
+      - name: Деплой через OctoPublisher
         env:
           STORE_TENANT_ID: ${{ secrets.STORE_TENANT_ID }}
           STORE_CLIENT_ID: ${{ secrets.STORE_CLIENT_ID }}
           STORE_CLIENT_SECRET: ${{ secrets.STORE_CLIENT_SECRET }}
           STORE_APP_ID: ${{ secrets.STORE_APP_ID }}
         run: |
-          octopublish mstore publish --package "./App.msix" --notes "./notes.txt"
+          octopublish mstore publish `
+            --package "./bin/Release/App.msix" `
+            --notes-dir "./packaging/whatsnew" `
+            --desc-dir "./packaging/store/windows"
 ```
 
 ---
 
-### GitLab CI Recipe
+### Секреты репозитория GitHub
 
-```yaml
-stages:
-  - deploy
+В настройках репозитория (**Settings -> Secrets and variables -> Actions**) добавьте следующие переменные:
 
-deploy_store:
-  stage: deploy
-  image: mcr.microsoft.com/dotnet/sdk:10.0
-  only:
-    - tags
-  variables:
-    STORE_TENANT_ID: $CI_STORE_TENANT_ID
-    STORE_CLIENT_ID: $CI_STORE_CLIENT_ID
-    STORE_CLIENT_SECRET: $CI_STORE_CLIENT_SECRET
-    STORE_APP_ID: $CI_STORE_APP_ID
-  before_script:
-    - dotnet tool install -g OctoPublisher
-    - export PATH="$PATH:$HOME/.dotnet/tools"
-  script:
-    - octopublish mstore publish --package "./dist/App.msix" --notes "./notes.txt"
-```
+| Имя секрета | Назначение |
+| :--- | :--- |
+| `PLAY_CONFIG_JSON` | Содержимое JSON-ключа сервисного аккаунта Google Play Console |
+| `STORE_TENANT_ID` | Azure AD Directory (tenant) ID |
+| `STORE_CLIENT_ID` | Azure AD Application (client) ID |
+| `STORE_CLIENT_SECRET` | Azure AD Client Secret |
+| `STORE_APP_ID` | Product ID приложения в Partner Center |

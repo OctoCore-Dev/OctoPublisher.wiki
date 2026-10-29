@@ -1,86 +1,78 @@
-# Installation Guide
+# Быстрый старт и установка
 
-OctoPublisher can be installed either as a standard global .NET Tool or downloaded directly as a self-contained single-file binary with zero prerequisites.
+Инструмент **OctoPublisher** (`octopublish`) можно установить как стандартный глобальный инструмент .NET CLI или использовать в виде автономных исполняемых файлов без предустановленного SDK.
 
 ---
 
-### Option 1: Global .NET Tool (Recommended)
+### Вариант 1: Глобальный инструмент .NET CLI (Рекомендуется)
 
-Requires [.NET 10 SDK](https://dotnet.microsoft.com/download) installed on your machine.
+Требуется установленный [.NET 10 SDK](https://dotnet.microsoft.com/download).
 
-#### Install from NuGet.org
-
+#### Установка:
 ```bash
 dotnet tool install -g OctoPublisher
 ```
 
-#### Update to Latest Version
-
+#### Обновление до актуальной версии:
 ```bash
 dotnet tool update -g OctoPublisher
 ```
 
-#### Uninstall
-
+#### Удаление:
 ```bash
 dotnet tool uninstall -g OctoPublisher
 ```
 
-#### Verify Installation
-
+#### Проверка готовности:
 ```bash
 octopublish --version
 ```
-
-Expected output:
+Пример ответа:
 ```text
-[INFO] OctoPublisher CLI v1.0.0 (.NET 10)
+OctoPublisher CLI v1.1.0 (.NET 10)
 ```
 
 ---
 
-### Option 2: Self-Contained Standalone Binaries
+### Вариант 2: Автономные исполняемые файлы (Self-Contained)
 
-If you do not have the .NET SDK installed, or you are running in minimal CI/CD containers (such as Alpine or Ubuntu runner images without .NET), you can download prebuilt standalone binaries directly from GitHub Releases.
+Если на машине сборщика или в контейнере CI/CD не установлен .NET SDK, можно использовать готовые исполняемые файлы со встроенной средой выполнения:
 
-| Platform | Architecture | Binary Name | Download |
+| Платформа | Архитектура | Имя файла | Ссылка |
 | :--- | :--- | :--- | :--- |
 | **Windows** | x64 | `octopublish-win-x64.exe` | [GitHub Releases](https://github.com/OctoCore-Dev/OctoPublisher/releases) |
 | **Linux** | x64 | `octopublish-linux-x64` | [GitHub Releases](https://github.com/OctoCore-Dev/OctoPublisher/releases) |
 | **macOS** | Apple Silicon (ARM64) | `octopublish-osx-arm64` | [GitHub Releases](https://github.com/OctoCore-Dev/OctoPublisher/releases) |
 
-#### Linux / macOS Setup
-
+#### Установка в Linux / macOS:
 ```bash
-# 1. Download binary (example: Linux x64)
+# 1. Скачать исполняемый файл
 curl -LO https://github.com/OctoCore-Dev/OctoPublisher/releases/latest/download/octopublish-linux-x64
 
-# 2. Grant executable permissions
+# 2. Выдать права на запуск
 chmod +x octopublish-linux-x64
 
-# 3. Move to system PATH
+# 3. Переместить в системный PATH
 sudo mv octopublish-linux-x64 /usr/local/bin/octopublish
 
-# 4. Verify
+# 4. Проверить работу
 octopublish --version
 ```
 
-#### Windows PowerShell Setup
-
+#### Установка в Windows PowerShell:
 ```powershell
-# 1. Download binary to a directory in your PATH (e.g., C:\Tools)
+# 1. Скачать файл в каталог из системной переменной PATH
 Invoke-WebRequest -Uri "https://github.com/OctoCore-Dev/OctoPublisher/releases/latest/download/octopublish-win-x64.exe" -OutFile "C:\Tools\octopublish.exe"
 
-# 2. Verify
+# 2. Проверить работу
 octopublish --version
 ```
 
 ---
 
-### Option 3: GitHub Packages (Internal Feed)
+### Вариант 3: Локальный пакет из NuGet-фида
 
-If your organization uses GitHub Packages as a private package source:
-
+При установке из локального каталога артефактов или корпоративного репозитория пакетов:
 ```bash
-dotnet tool install -g OctoPublisher --add-source "https://nuget.pkg.github.com/OctoCore-Dev/index.json"
+dotnet tool install -g OctoPublisher --add-source "./artifacts"
 ```

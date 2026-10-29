@@ -1,17 +1,21 @@
 ### [OctoPublisher](Home)
 
-- **Getting Started**
-  - [Home](Home)
-  - [Installation Guide](Installation)
+- **Начало работы**
+  - [Главная страница](Home)
+  - [Быстрый старт и установка](Installation)
+  - [Справочник команд CLI](CLI-Reference)
 
-- **Store Modules**
-  - [Microsoft Store Module](Microsoft-Store)
-  - [Google Play Module](Google-Play)
+- **Store as Code**
+  - [Руководство Store as Code](Store-as-Code)
 
-- **Automation & CI/CD**
-  - [CI/CD Integration Recipes](CI-CD-Integration)
-  - [Configuration & Credentials](Configuration)
+- **Модули магазинов**
+  - [Google Play Store](Google-Play)
+  - [Microsoft Store](Microsoft-Store)
 
-- **Support & Internals**
-  - [Troubleshooting & FAQ](Troubleshooting)
-  - [Architecture & Design](Architecture)
+- **CI/CD и конфигурация**
+  - [Интеграция с GitHub Actions](CI-CD-Integration)
+  - [Конфигурация и профили](Configuration)
+
+- **Внутреннее устройство**
+  - [Архитектура движка](Architecture)
+  - [Устранение неполадок и FAQ](Troubleshooting)

@@ -1,60 +1,77 @@
-# Welcome to the OctoPublisher Wiki
+# База знаний OctoPublisher Wiki
 
-**OctoPublisher** (`octopublish`) is a high-performance, resilient multi-store publishing CLI and deployment automation engine built with modern **.NET 10**.
+**OctoPublisher** (`octopublish`) — универсальный высокопроизводительный движок автоматизации публикации приложений в магазины **Google Play Store** и **Microsoft Store** с встроенной поддержкой парадигмы **Store as Code**.
 
-Designed specifically for cross-platform applications and continuous integration workflows (GitHub Actions, GitLab CI, Azure DevOps), OctoPublisher streamlines and automates the release lifecycle to Microsoft Store and Google Play without fragile shell scripts or complex manual tooling.
-
----
-
-### Key Capabilities
-
-- **Zero-Dependency Single Binaries**: Ready-to-run self-contained binaries available for Windows x64, Linux x64, and macOS Apple Silicon (ARM64).
-- **Official .NET Tool**: Installable globally via NuGet with `dotnet tool install -g OctoPublisher`.
-- **Microsoft Store Ingestion Engine**:
-  - Full automated lifecycle: draft creation, SAS blob upload, localized release notes, certification submission.
-  - Automatic MSIX-to-ZIP container encapsulation required by Microsoft Partner Center.
-  - Resilient Azure Blob chunked uploads with signature sanitization (`+` to `%2B`).
-  - Safe skip detection: prevents destructive 409 Conflict overwrites when a submission is already undergoing certification or publishing.
-  - Stale draft pruning (`delete-draft`) to unblock locked application pipelines.
-- **Google Play Publishing Module**: Direct deployment of Android App Bundles (.aab) and APKs to specified tracks (internal, alpha, beta, production).
-- **Engineering-Grade Terminal UI**: Built-in Fluent terminal aesthetics with real-time transfer speeds, progress bars, zero distracting emojis, and strict exit code contracts for CI/CD scripting.
+Движок разработан на платформе **.NET 10** с учётом строгих требований к надежности пайплайнов непрерывной интеграции (CI/CD), нулевых внешних нативных зависимостей и удобного русскоязычного интерфейса в стандарте Microsoft Fluent 2.
 
 ---
 
-### Quick Start
+### Ключевые возможности v1.1.0
 
-#### 1. Install Global Tool
+- **Парадигма Store as Code**:
+  - Полное версионирование текстовых метаданных, иконок, баннеров и скриншотов в репозитории Git (`packaging/`).
+  - Быстрая инициализация структуры (`octopublish init`) со встроенной генерацией растровых PNG без сторонних библиотек.
+  - Обратный импорт (`octopublish pull`) — выгрузка реальных названий, описаний, иконок и скриншотов напрямую из опубликованных приложений магазинов.
+  - Автоматическое добавление новых локалей (`octopublish add`) с распознаванием коротких кодов (`ru`, `en`, `fr`, `de`, `es`, `zh` и др.).
+  - Синхронизация описаний и графики со сторами напрямую (`octopublish sync`) без пересборки бинарных файлов.
+- **5-уровневый предполётный линтер (`octopublish test`)**:
+  - Проверка на незаполненные заглушки шаблонов (`[ШАБЛОН]`, `example.com`).
+  - Проверка наличия и непустоты обязательных файлов (`title.txt`, `full_description.txt`, `icon.png`).
+  - Контроль жестких лимитов длины символов (Google Play $\le 30$ знаков для названия, Microsoft Store $\le 256$ знаков).
+  - Валидация точной геометрии изображений по заголовкам PNG/JPEG.
+  - Проверка валидности URL политики конфиденциальности.
+- **Модуль Microsoft Store (`mstore`)**:
+  - Прямая интеграция с Partner Center Dev Center Ingestion REST API v1.0 и Display Catalog API.
+  - Автоматическая блочная загрузка пакетов MSIX в Azure Blob с вычислением SAS токенов.
+  - Автоматическая упаковка `.msix` в контейнеры `.zip`, требуемые Partner Center.
+  - Механизм Safe Skip при обнаружении активной сертификации (защита от ошибки HTTP 409 Conflict).
+  - Очистка зависших черновиков (`delete-draft`).
+- **Модуль Google Play Store (`playstore`)**:
+  - Публикация AAB бандлов и APK через Google Play Developer API v3.
+  - Назначение релизов по трекам: `internal`, `alpha`, `beta`, `production`.
+  - Защита Safe-Merge: предотвращает случайное стирание названий приложений при обновлении листингов.
+- **Инженерная эстетика Fluent 2**:
+  - Информативные ANSI-теги (`[ИНФО]`, `[УСПЕХ]`, `[ВНИМАНИЕ]`, `[ОШИБКА]`, `[ШАГ]`) без эмодзи.
+  - Отображение интерактивных прогресс-баров и расчет скорости загрузки.
+  - 114 автоматизированных модульных тестов с 100% прохождением.
+
+---
+
+### Быстрый старт
+
+#### 1. Установка инструмента
 
 ```bash
+# Установка как глобальный инструмент .NET CLI
 dotnet tool install -g OctoPublisher
-```
 
-Verify installation:
-
-```bash
+# Проверка версии
 octopublish --version
 ```
 
-#### 2. Publish to Microsoft Store in CI/CD
+#### 2. Инициализация ассетов в проекте
 
 ```bash
-octopublish mstore publish \
-  --package "./bin/Release/MyApp.msix" \
-  --app-id "9NZXP5WR803J" \
-  --tenant-id "$STORE_TENANT_ID" \
-  --client-id "$STORE_CLIENT_ID" \
-  --client-secret "$STORE_CLIENT_SECRET" \
-  --notes-dir "./packaging/whatsnew"
+# Создание структуры каталогов packaging/ (русский язык по умолчанию)
+octopublish init all --dir packaging
+
+# Проверка статуса готовности файлов и графики
+octopublish list --dir packaging
+
+# Предполётная проверка линтером
+octopublish test --dir packaging
 ```
 
 ---
 
-### Wiki Navigation
+### Разделы документации Wiki
 
-- [Installation Guide](Installation): Package managers, standalone binaries, and shell setup.
-- [Microsoft Store Module](Microsoft-Store): Partner Center credentials, publishing options, localized listings, and draft management.
-- [Google Play Module](Google-Play): Service account configuration and Android tracks.
-- [Configuration](Configuration): Local `.octopublish.json`, global `~/.octo/mstore.json`, and environment variable precedence.
-- [CI/CD Integration](CI-CD-Integration): Copy-paste workflow recipes for GitHub Actions.
-- [Troubleshooting & FAQ](Troubleshooting): Solutions for HTTP 409, authentication failures, and SAS upload nuances.
-- [Architecture & Design](Architecture): Modular architecture, test coverage, and engineering principles.
+- [Быстрый старт и установка](Installation) — способы установки, автономные бинарники и настройка окружения.
+- [Справочник команд CLI](CLI-Reference) — подробное описание всех параметров и флагов `octopublish`.
+- [Руководство Store as Code](Store-as-Code) — спецификация структуры каталогов, лимиты символов, требования к графике и линтер.
+- [Модуль Google Play Store](Google-Play) — авторизация через сервисный аккаунт, треки релизов и параметры AAB.
+- [Модуль Microsoft Store](Microsoft-Store) — регистрация приложения в Azure AD, права Partner Center и публикация MSIX.
+- [Интеграция с GitHub Actions](CI-CD-Integration) — готовые production-шаблоны пайплайнов CI/CD.
+- [Конфигурация и профили](Configuration) — иерархия настроек, `.octopublish.json` и защищенное хранилище `~/.octo/mstore.json`.
+- [Архитектура движка](Architecture) — внутреннее устройство модулей, генератор PNG без зависимостей и Safe-Merge.
+- [Устранение неполадок и FAQ](Troubleshooting) — диагностика распространенных ошибок и коды возврата.

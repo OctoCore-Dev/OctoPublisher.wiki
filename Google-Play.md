@@ -1,60 +1,60 @@
-# Google Play Module (`playstore`)
+# Модуль Google Play Store (`playstore`)
 
-The Google Play module automates the distribution of Android App Bundles (`.aab`) and APKs (`.apk`) using the official **Google Play Developer API (v3)**.
+Модуль Google Play автоматизирует распространение Android App Bundles (`.aab`) и APK (`.apk`) через официальный **Google Play Developer API v3**.
 
 ---
 
-### Prerequisites & Credentials
+### Требования и авторизация
 
-1. **Google Play Console Account**: An active developer account with application created.
-2. **Google Cloud Project**: Linked to Google Play Console with Google Play Android Developer API enabled.
-3. **Service Account Key**: A service account key JSON file with release management permissions.
+1. **Аккаунт Google Play Console**: Активный аккаунт разработчика с созданным приложением.
+2. **Проект Google Cloud**: Привязан к Google Play Console с включенным API **Google Play Android Developer API**.
+3. **Сервисный аккаунт (Service Account)**: Ключ в формате JSON с правами управления релизами в Google Play Console.
 
-Required fields:
+Параметры авторизации:
 
-| Field | Flag | Environment Variable | Description |
+| Поле | Флаг CLI | Переменная окружения | Описание |
 | :--- | :--- | :--- | :--- |
-| **Package Name** | `--package-name` | `PLAY_PACKAGE_NAME` | Android Application ID (e.g., `one.obxodka.app`) |
-| **Service Account JSON** | `--service-account` | `PLAY_SERVICE_ACCOUNT_JSON` | Path to service account `.json` key file |
-| **Track** | `--track` | `PLAY_TRACK` | Target distribution track (default: `internal`) |
+| **Package Name** | `--package-name` | `PLAY_PACKAGE_NAME` | Идентификатор приложения (например, `one.obxodka.app`) |
+| **Service Account JSON** | `--service-account` | `PLAY_SERVICE_ACCOUNT_JSON` | Путь к JSON-файлу ключа или его строковое содержимое |
+| **Track** | `--track` | `PLAY_TRACK` | Трек релиза (по умолчанию: `internal`) |
 
 ---
 
-### Commands Overview
+### Команды модуля
 
 ```text
-Commands:
-  publish       Upload AAB/APK bundle and assign to track
-  tracks        List available release tracks and current versions
+Команды:
+  publish       Загрузить AAB/APK бандл, метаданные и опубликовать на трек
+  tracks        Вывести список доступных треков и версии
 ```
 
 ---
 
-### 1. `publish` Command
+### 1. Команда `publish`
 
 ```bash
 octopublish playstore publish \
-  --bundle "./android-dist/app-release-Signed.aab" \
+  --bundle "./android-dist/app-release.aab" \
   --package-name "one.obxodka.app" \
   --service-account "./keys/play-service-account.json" \
   --track "internal" \
-  --notes "./packaging/whatsnew/whatsnew-ru-RU"
+  --notes-dir "./packaging/whatsnew" \
+  --desc-dir "./packaging/store/android"
 ```
 
-#### Available Tracks:
-- `internal`: Internal app sharing / internal testing.
-- `alpha`: Closed testing track.
-- `beta`: Open testing track.
-- `production`: Public Google Play Store release.
+#### Доступные треки релизов:
+- `internal`: Внутреннее тестирование (до 100 тестеров, мгновенная доступность).
+- `alpha`: Закрытое тестирование.
+- `beta`: Открытое бета-тестирование.
+- `production`: Публичный релиз в магазине для всех пользователей.
 
-#### Localized Release Notes:
-Supports the same `--notes-dir` option as Microsoft Store:
-```bash
-octopublish playstore publish \
-  --bundle "./app.aab" \
-  --package-name "one.obxodka.app" \
-  --service-account "$PLAY_KEY_PATH" \
-  --track "beta" \
-  --notes-dir "./packaging/whatsnew"
-```
-OctoPublisher maps locale directories (`whatsnew-ru-RU` -> `ru-RU`, `whatsnew-en-US` -> `en-US`) to the corresponding track release notes.
+#### Локализованные заметки о релизе (`whatsnew`):
+При указании `--notes-dir` инструмент автоматически находит файлы заметок (`whatsnew-ru-RU.txt` -> `ru-RU`, `whatsnew-en-US.txt` -> `en-US`) и отправляет их в карточку соответствующего языка в Google Play.
+
+---
+
+### 2. Защита Safe-Merge
+
+Google Play Developer API требует полного обновления объекта листинга при вызове `PUT /edits/{id}/listings/{language}`. Если какое-либо поле не передано, оно сбрасывается.
+
+OctoPublisher автоматически выполняет `GET`, считывает текущее живое название приложения и аккуратно объединяет его с новыми текстами описания и скриншотами.
